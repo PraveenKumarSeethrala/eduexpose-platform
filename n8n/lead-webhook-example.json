@@ -1,0 +1,67 @@
+{
+  "name": "Eduexpose - New Lead Received",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "eduexpose-lead",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "webhook-trigger",
+      "name": "Lead Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "webhookId": "eduexpose-lead"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Verifies the X-Eduexpose-Signature HMAC header set by\n// src/lib/webhook/trigger.ts, so this workflow only acts on\n// requests that genuinely came from your deployed app.\n// Set WEBHOOK_SIGNING_SECRET below to match your app's env var\n// (better: use an n8n credential/environment variable instead of\n// hardcoding it here before sharing this workflow).\nconst crypto = require('crypto');\nconst secret = $env.WEBHOOK_SIGNING_SECRET || 'change-this-to-a-long-random-string';\n\nconst signature = $input.first().json.headers['x-eduexpose-signature'];\nconst body = JSON.stringify($input.first().json.body);\nconst expected = crypto.createHmac('sha256', secret).update(body).digest('hex');\n\nif (signature !== expected) {\n  throw new Error('Signature mismatch — rejecting unverified webhook call');\n}\n\nreturn $input.all();"
+      },
+      "id": "verify-signature",
+      "name": "Verify Signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [
+            {
+              "id": "domain-check",
+              "leftValue": "={{ $json.body.interested_domain }}",
+              "rightValue": "AI & Machine Learning",
+              "operator": { "type": "string", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "route-by-domain",
+      "name": "Route by Domain (example)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "content": "Placeholder for Phase 2/4 actions:\n- Send WhatsApp confirmation (WhatsApp Cloud API has a free tier)\n- Notify admin on Slack/Telegram\n- Enrich + score the lead, PATCH it back to /api/leads/{id}\n- Later: hand off to the AI Voice Agent queue\n\nReplace this Sticky Note with real nodes as each phase is built.",
+        "height": 220,
+        "width": 320
+      },
+      "id": "todo-note",
+      "name": "Next steps",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [900, 220]
+    }
+  ],
+  "connections": {
+    "Lead Webhook": { "main": [[{ "node": "Verify Signature", "type": "main", "index": 0 }]] },
+    "Verify Signature": { "main": [[{ "node": "Route by Domain (example)", "type": "main", "index": 0 }]] }
+  },
+  "meta": { "instanceId": "eduexpose-example" }
+}
